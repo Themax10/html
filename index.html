@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Code Editor mit Live-Vorschau</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #f1f1f1;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            padding: 1.5rem 2rem;
+            background-color: rgba(0, 0, 0, 0.3);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        .header h1 {
+            font-size: 2.2rem;
+            background: linear-gradient(90deg, #4cc9f0, #4361ee);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+
+        .header p {
+            color: #b0b0b0;
+            margin-top: 0.5rem;
+            font-size: 1rem;
+        }
+
+        .container {
+            display: flex;
+            flex: 1;
+            padding: 1.5rem;
+            gap: 1.5rem;
+            height: calc(100vh - 120px);
+        }
+
+        .editor-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: rgba(20, 20, 35, 0.9);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(100, 100, 150, 0.2);
+        }
+
+        .editor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 1.5rem;
+            background: rgba(10, 10, 20, 0.9);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .editor-title {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        .editor-title i {
+            color: #4cc9f0;
+        }
+
+        .tab-container {
+            display: flex;
+            gap: 0.5rem;
+            padding: 0.5rem 1.5rem;
+            background: rgba(15, 15, 25, 0.9);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .tab {
+            padding: 0.6rem 1.2rem;
+            background: rgba(40, 40, 60, 0.5);
+            border-radius: 6px 6px 0 0;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+            border-bottom: none;
+        }
+
+        .tab.active {
+            background: rgba(30, 30, 50, 0.9);
+            border-color: rgba(100, 150, 255, 0.5);
+            color: #4cc9f0;
+        }
+
+        .tab:hover:not(.active) {
+            background: rgba(50, 50, 80, 0.7);
+        }
+
+        .editor {
+            flex: 1;
+            position: relative;
+        }
+
+        textarea {
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            color: #f8f8f8;
+            border: none;
+            padding: 1.5rem;
+            font-family: 'Courier New', monospace;
+            font-size: 1rem;
+            line-height: 1.5;
+            resize: none;
+            outline: none;
+            white-space: pre;
+            overflow: auto;
+        }
+
+        .preview-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(100, 100, 150, 0.2);
+        }
+
+        .preview-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 1.5rem;
+            background: rgba(240, 240, 245, 0.95);
+            border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+            color: #333;
+        }
+
+        .preview-title {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        .preview-title i {
+            color: #4361ee;
+        }
+
+        .preview-area {
+            flex: 1;
+            padding: 1rem;
+            overflow: auto;
+            background: white;
+            color: #333;
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .btn {
+            padding: 0.7rem 1.4rem;
+            background: linear-gradient(90deg, #4361ee, #3a0ca3);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(67, 97, 238, 0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(67, 97, 238, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-reset {
+            background: linear-gradient(90deg, #f72585, #b5179e);
+            box-shadow: 0 4px 12px rgba(247, 37, 133, 0.3);
+        }
+
+        .btn-reset:hover {
+            box-shadow: 0 6px 16px rgba(247, 37, 133, 0.4);
+        }
+
+        .btn-run {
+            background: linear-gradient(90deg, #4cc9f0, #4895ef);
+            box-shadow: 0 4px 12px rgba(76, 201, 240, 0.3);
+        }
+
+        .btn-run:hover {
+            box-shadow: 0 6px 16px rgba(76, 201, 240, 0.4);
+        }
+
+        .footer {
+            text-align: center;
+            padding: 1.2rem;
+            color: #888;
+            font-size: 0.9rem;
+            background: rgba(0, 0, 0, 0.2);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .footer a {
+            color: #4cc9f0;
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 1024px) {
+            .container {
+                flex-direction: column;
+                height: auto;
+            }
+            
+            .editor-container, .preview-container {
+                height: 50vh;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+            
+            .controls {
+                flex-direction: column;
+                width: 100%;
+            }
+            
+            .btn {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+
+        /* Code Highlighting in Editor */
+        .line-numbers {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3rem;
+            background: rgba(30, 30, 40, 0.8);
+            padding-top: 1.5rem;
+            text-align: right;
+            color: #666;
+            font-family: 'Courier New', monospace;
+            font-size: 1rem;
+            line-height: 1.5;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        .code-input {
+            padding-left: 4rem !important;
+        }
+
+        /* Scrollbar Styling */
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(30, 30, 40, 0.5);
+            border-radius: 5px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(100, 150, 255, 0.5);
+            border-radius: 5px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(100, 150, 255, 0.7);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1><i class="fas fa-code"></i> Live Code Editor</h1>
+        <p>Bearbeiten Sie HTML, CSS und JavaScript in Echtzeit und sehen Sie das Ergebnis sofort</p>
+    </div>
+
+    <div class="container">
+        <div class="editor-container">
+            <div class="editor-header">
+                <div class="editor-title">
+                    <i class="fas fa-edit"></i>
+                    <span>Code Editor</span>
+                </div>
+                <div class="controls">
+                    <button class="btn btn-reset" id="resetBtn">
+                        <i class="fas fa-redo"></i> Zurücksetzen
+                    </button>
+                    <button class="btn btn-run" id="runBtn">
+                        <i class="fas fa-play"></i> Code Ausführen
+                    </button>
+                </div>
+            </div>
+            
+            <div class="tab-container">
+                <div class="tab active" data-tab="html">HTML</div>
+                <div class="tab" data-tab="css">CSS</div>
+                <div class="tab" data-tab="js">JavaScript</div>
+            </div>
+            
+            <div class="editor">
+                <div class="line-numbers" id="lineNumbers"></div>
+                <textarea class="code-input" id="htmlCode" placeholder="Geben Sie hier Ihren HTML-Code ein...">&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+&lt;head&gt;
+    &lt;title&gt;Meine Webseite&lt;/title&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;div class="container"&gt;
+        &lt;header&gt;
+            &lt;h1&gt;Willkommen zu meiner Webseite&lt;/h1&gt;
+            &lt;p&gt;Dies ist ein Beispiel, das mit dem Live-Editor erstellt wurde&lt;/p&gt;
+        &lt;/header&gt;
+        
+        &lt;main&gt;
+            &lt;section class="intro"&gt;
+                &lt;h2&gt;Über dieses Projekt&lt;/h2&gt;
+                &lt;p&gt;Sie können HTML, CSS und JavaScript Code bearbeiten und das Ergebnis in Echtzeit sehen.&lt;/p&gt;
+                &lt;button id="demoButton"&gt;Klicken Sie mich!&lt;/button&gt;
+                &lt;p id="demoText"&gt;&lt;/p&gt;
+            &lt;/section&gt;
+            
+            &lt;section class="features"&gt;
+                &lt;h2&gt;Funktionen&lt;/h2&gt;
+                &lt;div class="feature-grid"&gt;
+                    &lt;div class="feature-card"&gt;
+                        &lt;h3&gt;Live-Vorschau&lt;/h3&gt;
+                        &lt;p&gt;Sehen Sie Änderungen sofort&lt;/p&gt;
+                    &lt;/div&gt;
+                    &lt;div class="feature-card"&gt;
+                        &lt;h3&gt;Multi-Sprache&lt;/h3&gt;
+                        &lt;p&gt;HTML, CSS &amp; JS Unterstützung&lt;/p&gt;
+                    &lt;/div&gt;
+                    &lt;div class="feature-card"&gt;
+                        &lt;h3&gt;Responsive&lt;/h3&gt;
+                        &lt;p&gt;Funktioniert auf allen Geräten&lt;/p&gt;
+                    &lt;/div&gt;
+                &lt;/div&gt;
+            &lt;/section&gt;
+        &lt;/main&gt;
+        
+        &lt;footer&gt;
+            &lt;p&gt;Erstellt mit dem Live Code Editor &copy; 2023&lt;/p&gt;
+        &lt;/footer&gt;
+    &lt;/div&gt;
+&lt;/body&gt;
+&lt;/html&gt;</textarea>
+                <textarea class="code-input" id="cssCode" placeholder="Geben Sie hier Ihren CSS-Code ein..." style="display: none;">/* Grundlegendes Styling */
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    line-height: 1.6;
+    color: #333;
+    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    margin: 0;
+    padding: 20px;
+    min-height: 100vh;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+/* Header Styling */
+header {
+    text-align: center;
+    padding: 2rem;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+    margin-bottom: 2rem;
+}
+
+header h1 {
+    color: #4361ee;
+    font-size: 2.5rem;
+    margin-bottom: 1rem;
+}
+
+header p {
+    color: #666;
+    font-size: 1.2rem;
+    max-width: 700px;
+    margin: 0 auto;
+}
+
+/* Hauptbereich */
+main {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+section {
+    background: white;
+    border-radius: 12px;
+    padding: 2rem;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+}
+
+h2 {
+    color: #3a0ca3;
+    border-bottom: 2px solid #4cc9f0;
+    padding-bottom: 0.5rem;
+    margin-bottom: 1.5rem;
+}
+
+/* Button Styling */
+button {
+    background: linear-gradient(90deg, #4361ee, #3a0ca3);
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s;
+    margin-top: 1rem;
+}
+
+button:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 7px 14px rgba(67, 97, 238, 0.3);
+}
+
+/* Feature Grid */
+.feature-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1.5rem;
+    margin-top: 1.5rem;
+}
+
+.feature-card {
+    background: #f8f9fa;
+    border-radius: 10px;
+    padding: 1.5rem;
+    border-left: 5px solid #4cc9f0;
+    transition: transform 0.3s;
+}
+
+.feature-card:hover {
+    transform: translateY(-5px);
+}
+
+.feature-card h3 {
+    color: #4361ee;
+    margin-bottom: 0.5rem;
+}
+
+/* Footer */
+footer {
+    text-align: center;
+    padding: 2rem;
+    margin-top: 2rem;
+    color: #666;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    header h1 {
+        font-size: 2rem;
+    }
+    
+    .feature-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    section {
+        padding: 1.5rem;
+    }
+}</textarea>
+                <textarea class="code-input" id="jsCode" placeholder="Geben Sie hier Ihren JavaScript-Code ein..." style="display: none;">// JavaScript für die Beispielwebseite
+document.addEventListener('DOMContentLoaded', function() {
+    // Demo-Button Funktion
+    const demoButton = document.getElementById('demoButton');
+    const demoText = document.getElementById('demoText');
+    
+    if (demoButton && demoText) {
+        demoButton.addEventListener('click', function() {
+            const messages = [
+                "Hervorragend! Sie haben den Button geklickt.",
+                "Großartig! Nochmal klicken?",
+                "Fantastisch! Das JavaScript funktioniert.",
+                "Perfekt! Der Code läuft einwandfrei.",
+                "Ausgezeichnet! Sie können mit JavaScript interagieren."
+            ];
+            
+            // Zufällige Nachricht auswählen
+            const randomMessage = messages[Math.floor(Math.random() * messages.length)];
+            demoText.textContent = randomMessage;
+            demoText.style.color = "#4361ee";
+            demoText.style.fontWeight = "bold";
+            demoText.style.marginTop = "10px";
+            
+            // Button-Animation
+            demoButton.style.transform = "scale(0.95)";
+            setTimeout(() => {
+                demoButton.style.transform = "scale(1)";
+            }, 150);
+        });
+    }
+    
+    // Feature Cards interaktiv machen
+    const featureCards = document.querySelectorAll('.feature-card');
+    featureCards.forEach(card => {
+        card.addEventListener('mouseenter', function() {
+            this.style.boxShadow = '0 10px 20px rgba(0, 0, 0, 0.15)';
+        });
+        
+        card.addEventListener('mouseleave', function() {
+            this.style.boxShadow = 'none';
+        });
+    });
+    
+    // Titel-Animation
+    const title = document.querySelector('header h1');
+    if (title) {
+        title.style.opacity = '0';
+        title.style.transform = 'translateY(-20px)';
+        title.style.transition = 'opacity 1s, transform 1s';
+        
+        setTimeout(() => {
+            title.style.opacity = '1';
+            title.style.transform = 'translateY(0)';
+        }, 300);
+    }
+    
+    // Konsolenausgabe
+    console.log('JavaScript erfolgreich geladen!');
+    console.log('Sie können den Code im Editor bearbeiten und die Änderungen live sehen.');
+});</textarea>
+            </div>
+        </div>
+
+        <div class="preview-container">
+            <div class="preview-header">
+                <div class="preview-title">
+                    <i class="fas fa-eye"></i>
+                    <span>Live Vorschau</span>
+                </div>
+                <div class="controls">
+                    <button class="btn btn-run" id="refreshBtn">
+                        <i class="fas fa-sync-alt"></i> Aktualisieren
+                    </button>
+                </div>
+            </div>
+            <iframe class="preview-area" id="previewFrame" sandbox="allow-scripts allow-same-origin"></iframe>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>Erstellt mit ❤️ für Entwickler | Unterstützt <strong>HTML</strong>, <strong>CSS</strong> und <strong>JavaScript</strong> | Code wird lokal im Browser gespeichert</p>
+        <p>Ihr Code bleibt erhalten, auch wenn Sie die Seite aktualisieren</p>
+    </div>
+
+    <script>
+        // DOM Elemente
+        const htmlCode = document.getElementById('htmlCode');
+        const cssCode = document.getElementById('cssCode');
+        const jsCode = document.getElementById('jsCode');
+        const previewFrame = document.getElementById('previewFrame');
+        const runBtn = document.getElementById('runBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const refreshBtn = document.getElementById('refreshBtn');
+        const tabs = document.querySelectorAll('.tab');
+        const lineNumbers = document.getElementById('lineNumbers');
+        
+        // Standard-Code für Reset
+        const defaultHTML = htmlCode.value;
+        const defaultCSS = cssCode.value;
+        const defaultJS = jsCode.value;
+        
+        // Aktiven Tab speichern
+        let activeTab = 'html';
+        
+        // Code ausführen
+        function runCode() {
+            const html = htmlCode.value;
+            const css = cssCode.value;
+            const js = jsCode.value;
+            
+            // Vollständiges HTML-Dokument erstellen
+            const fullHtml = `
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <style>${css}</style>
+                </head>
+                <body>
+                    ${html}
+                    <script>${js}<\/script>
+                </body>
+                </html>
+            `;
+            
+            // In iframe laden
+            previewFrame.srcdoc = fullHtml;
+            
+            // Code im Local Storage speichern
+            saveCode();
+        }
+        
+        // Code im Local Storage speichern
+        function saveCode() {
+            localStorage.setItem('htmlCode', htmlCode.value);
+            localStorage.setItem('cssCode', cssCode.value);
+            localStorage.setItem('jsCode', jsCode.value);
+        }
+        
+        // Code aus Local Storage laden
+        function loadCode() {
+            const savedHTML = localStorage.getItem('htmlCode');
+            const savedCSS = localStorage.getItem('cssCode');
+            const savedJS = localStorage.getItem('jsCode');
+            
+            if (savedHTML) htmlCode.value = savedHTML;
+            if (savedCSS) cssCode.value = savedCSS;
+            if (savedJS) jsCode.value = savedJS;
+            
+            // Zeilennummern aktualisieren
+            updateLineNumbers();
+        }
+        
+        // Code zurücksetzen
+        function resetCode() {
+            if (confirm('Möchten Sie wirklich alle Änderungen zurücksetzen? Der aktuell gespeicherte Code geht verloren.')) {
+                htmlCode.value = defaultHTML;
+                cssCode.value = defaultCSS;
+                jsCode.value = defaultJS;
+                runCode();
+                updateLineNumbers();
+            }
+        }
+        
+        // Zeilennummern aktualisieren
+        function updateLineNumbers() {
+            const activeTextarea = document.querySelector(`#${activeTab}Code`);
+            const lines = activeTextarea.value.split('\n').length;
+            let lineNumbersHTML = '';
+            
+            for (let i = 1; i <= lines; i++) {
+                lineNumbersHTML += `<div>${i}</div>`;
+            }
+            
+            lineNumbers.innerHTML = lineNumbersHTML;
+        }
+        
+        // Tab-Wechsel
+        function switchTab(tabName) {
+            // Alle Tabs ausblenden
+            document.querySelectorAll('.code-input').forEach(textarea => {
+                textarea.style.display = 'none';
+            });
+            
+            // Alle Tabs deaktivieren
+            tabs.forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            // Aktiven Tab anzeigen
+            document.getElementById(`${tabName}Code`).style.display = 'block';
+            
+            // Aktiven Tab markieren
+            document.querySelector(`.tab[data-tab="${tabName}"]`).classList.add('active');
+            
+            // Aktiven Tab speichern und Zeilennummern aktualisieren
+            activeTab = tabName;
+            updateLineNumbers();
+        }
+        
+        // Event Listener für Tabs
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                switchTab(tab.dataset.tab);
+            });
+        });
+        
+        // Event Listener für Buttons
+        runBtn.addEventListener('click', runCode);
+        refreshBtn.addEventListener('click', runCode);
+        resetBtn.addEventListener('click', resetCode);
+        
+        // Event Listener für Code-Änderungen (Live-Vorschau nach 1,5 Sekunden Inaktivität)
+        let timeout;
+        function scheduleUpdate() {
+            clearTimeout(timeout);
+            timeout = setTimeout(runCode, 1500);
+            updateLineNumbers();
+        }
+        
+        htmlCode.addEventListener('input', scheduleUpdate);
+        cssCode.addEventListener('input', scheduleUpdate);
+        jsCode.addEventListener('input', scheduleUpdate);
+        
+        // Initialisierung
+        window.addEventListener('load', () => {
+            loadCode();
+            runCode();
+            
+            // Zeilennummern für das Textarea-Scrollen synchronisieren
+            document.querySelectorAll('.code-input').forEach(textarea => {
+                textarea.addEventListener('scroll', function() {
+                    lineNumbers.scrollTop = this.scrollTop;
+                });
+            });
+        });
+        
+        // Zeilennummern bei Fokus auf Textarea aktualisieren
+        document.querySelectorAll('.code-input').forEach(textarea => {
+            textarea.addEventListener('focus', updateLineNumbers);
+        });
+    </script>
+</body>
+</html>
